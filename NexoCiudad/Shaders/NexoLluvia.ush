@@ -1,0 +1,30 @@
+// NEXO: Ciudad Vertical — funcion de lluvia para Custom Node de material
+// Entradas: UV, Time, Densidad, Velocidad, Viento
+// Salida: mascara de gotas 0-1
+
+float Hash21(float2 p)
+{
+	p = frac(p * float2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return frac(p.x * p.y);
+}
+
+float LluviaCapa(float2 uv, float tiempo, float densidad, float velocidad, float viento)
+{
+	uv.x += viento * tiempo * 0.08;
+	uv.y += tiempo * velocidad;
+	float2 celda = floor(uv * densidad);
+	float2 local = frac(uv * densidad) - 0.5;
+	float h = Hash21(celda);
+	float x = (h - 0.5) * 0.7;
+	float gota = smoothstep(0.035, 0.0, abs(local.x - x)) * smoothstep(0.48, 0.05, abs(local.y));
+	return gota * step(0.35, h);
+}
+
+float NexoLluvia(float2 uv, float tiempo, float densidad, float velocidad, float viento)
+{
+	float c1 = LluviaCapa(uv, tiempo, densidad, velocidad, viento);
+	float c2 = LluviaCapa(uv * 1.37 + 2.1, tiempo * 1.15, densidad * 1.4, velocidad * 1.25, viento);
+	float c3 = LluviaCapa(uv * 0.73 - 1.4, tiempo * 0.85, densidad * 0.7, velocidad * 0.8, viento * 0.6);
+	return saturate(c1 + c2 * 0.7 + c3 * 0.45);
+}

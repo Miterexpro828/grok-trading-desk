@@ -1,0 +1,22 @@
+// NEXO — asfalto mojado PBR con reflejo de neon
+// BaseColor, Roughness, Metallic, Wetness, NeonMask
+
+struct FNexoAsfalto
+{
+	float3 Color;
+	float Roughness;
+	float Metallic;
+	float Specular;
+};
+
+FNexoAsfalto NexoAsfaltoMojado(float3 baseColor, float roughness, float wetness, float3 neon, float neonMask, float puddle)
+{
+	FNexoAsfalto S;
+	float w = saturate(wetness);
+	S.Color = lerp(baseColor, baseColor * 0.28, w);
+	S.Color += neon * neonMask * w * 0.65;
+	S.Roughness = lerp(roughness, 0.06 + puddle * 0.04, w);
+	S.Metallic = lerp(0.02, 0.18, w);
+	S.Specular = lerp(0.35, 0.9, w);
+	return S;
+}
