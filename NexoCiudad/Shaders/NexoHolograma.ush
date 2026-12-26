@@ -1,0 +1,10 @@
+// NEXO — holograma volumetrico con scanlines
+float4 NexoHolograma(float2 uv, float3 color, float tiempo, float opacidad)
+{
+	float scan = 0.55 + 0.45 * sin((uv.y + tiempo * 0.35) * 180.0);
+	float barrido = smoothstep(0.0, 0.08, abs(frac(uv.y - tiempo * 0.2) - 0.5));
+	float borde = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x) * smoothstep(0.0, 0.08, uv.y) * smoothstep(1.0, 0.92, uv.y);
+	float alpha = opacidad * scan * borde * (0.65 + 0.35 * barrido);
+	float3 rgb = color * (1.4 + 0.4 * scan);
+	return float4(rgb, alpha);
+}

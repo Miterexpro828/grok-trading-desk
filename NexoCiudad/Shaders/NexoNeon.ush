@@ -1,0 +1,8 @@
+// NEXO — emision neon con pulso y suciedad
+float3 NexoNeon(float3 colorNeon, float intensidad, float tiempo, float ruido, float suciedad)
+{
+	float pulso = 0.82 + 0.18 * sin(tiempo * 6.0 + ruido * 12.0);
+	float flicker = step(0.04, frac(sin(tiempo * 37.0 + ruido * 19.0) * 43758.5453));
+	float3 emision = colorNeon * intensidad * pulso * lerp(1.0, flicker, 0.15);
+	return emision * (1.0 - suciedad * 0.35);
+}
