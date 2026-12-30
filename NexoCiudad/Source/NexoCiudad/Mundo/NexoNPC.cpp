@@ -1,6 +1,8 @@
 #include "NexoNPC.h"
 #include "NexoFabricaVisual.h"
 #include "NexoGameState.h"
+#include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -8,8 +10,10 @@ ANexoNPC::ANexoNPC()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	GetCapsuleComponent()->InitCapsuleSize(38.f, 90.f);
+	GetCapsuleComponent()->SetCanEverAffectNavigation(false);
 	GetCharacterMovement()->MaxWalkSpeed = 160.f;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
+	AIControllerClass = AAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
 
@@ -56,9 +60,21 @@ void ANexoNPC::Tick(float DeltaSeconds)
 	}
 
 	const FVector Destino = Ruta[Indice];
-	const FVector Dir = (Destino - GetActorLocation()).GetSafeNormal2D();
-	AddMovementInput(Dir, 1.f);
-	if (FVector::Dist2D(GetActorLocation(), Destino) < 90.f)
+	if (IndiceEnviado != Indice)
+	{
+		IndiceEnviado = Indice;
+		if (AAIController* AI = Cast<AAIController>(GetController()))
+		{
+			const EPathFollowingRequestResult::Type Resultado = AI->MoveToLocation(Destino, 90.f, true, true, true, true, nullptr, true);
+			if (Resultado == EPathFollowingRequestResult::Failed)
+			{
+				IndiceEnviado = INDEX_NONE;
+				AddMovementInput((Destino - GetActorLocation()).GetSafeNormal2D(), 1.f);
+			}
+		}
+	}
+
+	if (FVector::Dist2D(GetActorLocation(), Destino) < 110.f)
 	{
 		Indice = (Indice + 1) % Ruta.Num();
 		Espera = FMath::FRandRange(0.4f, 2.2f);

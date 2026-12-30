@@ -7,9 +7,14 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
+#include "Components/BrushComponent.h"
 #include "Engine/PointLight.h"
 #include "Engine/RectLight.h"
 #include "Engine/World.h"
+#include "Builders/CubeBuilder.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "NavigationSystem.h"
 
 ANexoGeneradorDistrito::ANexoGeneradorDistrito()
 {
@@ -36,6 +41,7 @@ void ANexoGeneradorDistrito::BeginPlay()
 	ConstruirCallejonMision();
 	SembrarLucesNeon();
 	SembrarJugabilidad();
+	ConstruirNavegacion();
 }
 
 void ANexoGeneradorDistrito::AgregarCaja(UHierarchicalInstancedStaticMeshComponent* HISM, const FVector& Loc, const FVector& Escala, const FRotator& Rot)
@@ -115,9 +121,9 @@ void ANexoGeneradorDistrito::ConstruirAutopista()
 void ANexoGeneradorDistrito::ConstruirPuentesDeLuz()
 {
 	AgregarCaja(NeonCian, FVector(450.f, 0.f, 260.f), FVector(8.f, 0.18f, 0.12f));
+	AgregarCaja(Calles, FVector(450.f, 0.f, 248.f), FVector(8.2f, 1.4f, 0.12f));
 	AgregarCaja(NeonMagenta, FVector(-700.f, 300.f, 320.f), FVector(0.18f, 10.f, 0.12f));
 	AgregarCaja(NeonAmbar, FVector(200.f, 900.f, 210.f), FVector(12.f, 0.16f, 0.1f));
-	AgregarCaja(Calles, FVector(450.f, 0.f, 248.f), FVector(8.2f, 1.4f, 0.12f));
 }
 
 void ANexoGeneradorDistrito::ConstruirCallejonMision()
@@ -234,6 +240,61 @@ void ANexoGeneradorDistrito::SembrarJugabilidad()
 			Aero->SeguirRuta(RutaAerea, 1400.f + i * 80.f);
 		}
 	}
+}
+
+void ANexoGeneradorDistrito::ConstruirNavegacion()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	for (UHierarchicalInstancedStaticMeshComponent* HISM : { Edificios.Get(), Calles.Get() })
+	{
+		if (!HISM)
+		{
+			continue;
+		}
+		HISM->SetCanEverAffectNavigation(true);
+		HISM->bFillCollisionUnderneathForNavmesh = false;
+	}
+
+	const float Mitad = (Celdas * TamanoCelda) * 0.5f + 800.f;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ANavMeshBoundsVolume* Volumen = World->SpawnActor<ANavMeshBoundsVolume>(FVector(0.f, 0.f, 250.f), FRotator::ZeroRotator, Params);
+	if (!Volumen)
+	{
+		return;
+	}
+
+	UCubeBuilder* Builder = NewObject<UCubeBuilder>(Volumen);
+	Builder->X = Mitad * 2.f;
+	Builder->Y = Mitad * 2.f;
+	Builder->Z = 1400.f;
+	Builder->Build(World, Volumen);
+
+	if (UBrushComponent* Brocha = Volumen->GetBrushComponent())
+	{
+		Brocha->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	Volumen->SetActorHiddenInGame(true);
+
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	if (!NavSys)
+	{
+		return;
+	}
+
+	NavSys->OnNavigationBoundsUpdated(Volumen);
+	if (ARecastNavMesh* Recast = Cast<ARecastNavMesh>(NavSys->GetDefaultNavDataInstance(FNavigationSystem::Create)))
+	{
+		Recast->RuntimeGeneration = ERuntimeGenerationType::Dynamic;
+		Recast->AgentRadius = 42.f;
+		Recast->AgentHeight = 192.f;
+	}
+	NavSys->Build();
 }
 
 void ANexoGeneradorDistrito::Tick(float DeltaSeconds)

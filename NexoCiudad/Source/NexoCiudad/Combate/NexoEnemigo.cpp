@@ -3,6 +3,8 @@
 #include "NexoPersonaje.h"
 #include "NexoProyectil.h"
 #include "NexoGameState.h"
+#include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -12,8 +14,10 @@ ANexoEnemigo::ANexoEnemigo()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	GetCapsuleComponent()->InitCapsuleSize(40.f, 92.f);
+	GetCapsuleComponent()->SetCanEverAffectNavigation(false);
 	GetCharacterMovement()->MaxWalkSpeed = 340.f;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
+	AIControllerClass = AAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
 
@@ -37,11 +41,25 @@ void ANexoEnemigo::ConstruirVisual(const FLinearColor& Color)
 	UNexoFabricaVisual::CrearPieza(this, Raiz, UNexoFabricaVisual::MallaCubo(), FVector(16, 0, 20), FRotator::ZeroRotator, FVector(0.1f, 0.38f, 0.12f), Color, 6.f);
 }
 
+void ANexoEnemigo::DetenerRuta()
+{
+	bPersiguiendo = false;
+	TiempoReplan = 0.f;
+	if (AAIController* AI = Cast<AAIController>(GetController()))
+	{
+		AI->StopMovement();
+	}
+}
+
 void ANexoEnemigo::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (Salud <= 0.f)
 	{
+		if (bPersiguiendo)
+		{
+			DetenerRuta();
+		}
 		TiempoVidaTrasMuerte += DeltaSeconds;
 		if (TiempoVidaTrasMuerte > 2.5f)
 		{
@@ -54,6 +72,10 @@ void ANexoEnemigo::Tick(float DeltaSeconds)
 	{
 		TiempoEMP -= DeltaSeconds;
 		bDesactivado = TiempoEMP > 0.f;
+		if (bDesactivado)
+		{
+			DetenerRuta();
+		}
 		return;
 	}
 	bDesactivado = false;
@@ -71,8 +93,21 @@ void ANexoEnemigo::PerseguirYDisparar(float DeltaSeconds)
 	const float Dist = FVector::Dist(GetActorLocation(), Jugador->GetActorLocation());
 	if (Dist < 2800.f)
 	{
-		const FVector Dir = (Jugador->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-		AddMovementInput(Dir, 1.f);
+		TiempoReplan -= DeltaSeconds;
+		if (TiempoReplan <= 0.f)
+		{
+			TiempoReplan = 0.5f;
+			bPersiguiendo = true;
+			if (AAIController* AI = Cast<AAIController>(GetController()))
+			{
+				const EPathFollowingRequestResult::Type Resultado = AI->MoveToActor(Jugador, 520.f, true, true, true, nullptr, true);
+				if (Resultado == EPathFollowingRequestResult::Failed)
+				{
+					const FVector Dir = (Jugador->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+					AddMovementInput(Dir, 1.f);
+				}
+			}
+		}
 		if (ANexoGameState* GS = GetWorld()->GetGameState<ANexoGameState>())
 		{
 			if (Dist < 1800.f)
@@ -80,6 +115,10 @@ void ANexoEnemigo::PerseguirYDisparar(float DeltaSeconds)
 				GS->EstablecerAlerta(ENexoEstadoAlerta::Combate);
 			}
 		}
+	}
+	else if (bPersiguiendo)
+	{
+		DetenerRuta();
 	}
 
 	Cadencia -= DeltaSeconds;
@@ -112,6 +151,7 @@ float ANexoEnemigo::TakeDamage(float DamageAmount, FDamageEvent const& DamageEve
 	if (Salud <= 0.f)
 	{
 		Salud = 0.f;
+		DetenerRuta();
 		GetCharacterMovement()->DisableMovement();
 		SetActorEnableCollision(false);
 		if (ANexoPersonaje* P = Cast<ANexoPersonaje>(UGameplayStatics::GetPlayerPawn(this, 0)))
@@ -135,6 +175,7 @@ void ANexoEnemigo::AplicarEMP(float Duracion)
 {
 	TiempoEMP = Duracion;
 	bDesactivado = true;
+	DetenerRuta();
 }
 
 void ANexoEnemigo::AplicarSobrecarga(float Dano)
