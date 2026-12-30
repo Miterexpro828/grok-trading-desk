@@ -32,6 +32,7 @@ protected:
 	void ConstruirCallejonMision();
 	void SembrarLucesNeon();
 	void SembrarJugabilidad();
+	void ConstruirNavegacion();
 	void AnimarHologramas(float DeltaSeconds);
 
 	void AgregarCaja(UHierarchicalInstancedStaticMeshComponent* HISM, const FVector& Loc, const FVector& Escala, const FRotator& Rot = FRotator::ZeroRotator);

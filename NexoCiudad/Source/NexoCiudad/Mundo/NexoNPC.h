@@ -26,6 +26,7 @@ protected:
 
 	TArray<FVector> Ruta;
 	int32 Indice = 0;
+	int32 IndiceEnviado = INDEX_NONE;
 	FLinearColor ColorRopa = FLinearColor(0.2f, 0.2f, 0.25f);
 	float Espera = 0.f;
 };

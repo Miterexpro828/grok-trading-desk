@@ -37,9 +37,12 @@ public:
 protected:
 	void ConstruirVisual(const FLinearColor& Color);
 	void PerseguirYDisparar(float DeltaSeconds);
+	void DetenerRuta();
 
 	float TiempoEMP = 0.f;
+	float TiempoReplan = 0.f;
 	float Cadencia = 0.f;
 	float TiempoVidaTrasMuerte = 0.f;
+	bool bPersiguiendo = false;
 	FLinearColor ColorCuerpo = FLinearColor(0.8f, 0.1f, 0.2f);
 };
